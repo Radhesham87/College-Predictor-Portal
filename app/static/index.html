@@ -33,16 +33,18 @@
       <p class="text-slate-400 text-sm mt-1">Predict medical colleges from previous-year NEET cutoffs</p>
     </div>
     <div class="card p-6">
-      <div class="flex gap-2 mb-5">
-        <button id="tabLogin" class="btn flex-1 bg-brand text-white" onclick="showTab('login')">Login</button>
-        <button id="tabReg" class="btn flex-1 bg-panel2 border border-line text-slate-300" onclick="showTab('reg')">Create Account</button>
+      <div class="grid grid-cols-3 gap-2 mb-5">
+        <button id="tabUser" class="btn bg-brand text-white text-sm" onclick="showTab('user')">User Login</button>
+        <button id="tabAdmin" class="btn bg-panel2 border border-line text-slate-300 text-sm" onclick="showTab('admin')">Admin Login</button>
+        <button id="tabReg" class="btn bg-panel2 border border-line text-slate-300 text-sm" onclick="showTab('reg')">Register</button>
       </div>
 
       <div id="loginForm" class="space-y-3">
-        <input id="lEmail" class="inp" placeholder="Email" value="admin@example.com"/>
-        <input id="lPass" type="password" class="inp" placeholder="Password" value="admin123"/>
+        <div id="loginHeading" class="text-center text-sm font-semibold text-slate-300"></div>
+        <input id="lEmail" class="inp" placeholder="Email"/>
+        <input id="lPass" type="password" class="inp" placeholder="Password"/>
         <button class="btn w-full bg-brand text-white" onclick="login()">Sign In</button>
-        <p class="text-xs text-slate-500 text-center">Default admin: admin@example.com / admin123</p>
+        <p id="loginHint" class="text-xs text-slate-500 text-center"></p>
       </div>
 
       <div id="regForm" class="space-y-3 hidden">
@@ -54,7 +56,7 @@
         </div>
         <input id="rPass" type="password" class="inp" placeholder="Password (min 6 chars)"/>
         <button class="btn w-full bg-brand text-white" onclick="register()">Register</button>
-        <p class="text-xs text-amber-400 text-center">New accounts need admin approval before first login.</p>
+        <p class="text-xs text-amber-400 text-center">⚠ New accounts stay <b>pending</b> until an admin approves them. You cannot log in until approved.</p>
       </div>
       <div id="authMsg" class="text-sm text-center mt-3"></div>
     </div>
@@ -67,8 +69,8 @@
     <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
       <div class="font-bold">🎓 College Predictor Portal</div>
       <nav class="flex items-center gap-1 text-sm">
-        <button class="btn navb bg-brand text-white" data-view="predict" onclick="nav('predict')">Predict</button>
-        <button class="btn navb text-slate-300" data-view="history" onclick="nav('history')">History</button>
+        <button id="predictNav" class="btn navb bg-brand text-white" data-view="predict" onclick="nav('predict')">Predict</button>
+        <button id="historyNav" class="btn navb text-slate-300" data-view="history" onclick="nav('history')">History</button>
         <button id="adminNav" class="btn navb text-slate-300 hidden" data-view="admin" onclick="nav('admin')">Admin</button>
         <span id="who" class="text-slate-400 px-3"></span>
         <button class="btn bg-panel2 border border-line text-slate-300" onclick="logout()">Logout</button>
@@ -172,11 +174,25 @@ let NAME = localStorage.getItem('name') || '';
 let FACETS = null;
 let lastQuery = null;
 
+let LOGIN_MODE = 'user';   // 'user' | 'admin'
 function showTab(t){
-  document.getElementById('loginForm').classList.toggle('hidden', t!=='login');
-  document.getElementById('regForm').classList.toggle('hidden', t!=='reg');
-  document.getElementById('tabLogin').className = 'btn flex-1 '+(t==='login'?'bg-brand text-white':'bg-panel2 border border-line text-slate-300');
-  document.getElementById('tabReg').className = 'btn flex-1 '+(t==='reg'?'bg-brand text-white':'bg-panel2 border border-line text-slate-300');
+  const isReg = t==='reg';
+  document.getElementById('loginForm').classList.toggle('hidden', isReg);
+  document.getElementById('regForm').classList.toggle('hidden', !isReg);
+  document.getElementById('authMsg').textContent='';
+  const on='btn bg-brand text-white text-sm', off='btn bg-panel2 border border-line text-slate-300 text-sm';
+  document.getElementById('tabUser').className  = t==='user'?on:off;
+  document.getElementById('tabAdmin').className = t==='admin'?on:off;
+  document.getElementById('tabReg').className   = t==='reg'?on:off;
+  if(t==='user'){
+    LOGIN_MODE='user';
+    document.getElementById('loginHeading').textContent='👤 User Login';
+    document.getElementById('loginHint').textContent='Log in with your approved user account.';
+  }else if(t==='admin'){
+    LOGIN_MODE='admin';
+    document.getElementById('loginHeading').textContent='🛡️ Admin Login';
+    document.getElementById('loginHint').textContent='Default admin: admin@example.com / admin123';
+  }
 }
 function msg(id,text,ok){ const e=document.getElementById(id); e.textContent=text; e.className='text-sm text-center mt-3 '+(ok?'text-green-400':'text-red-400'); }
 
@@ -200,6 +216,13 @@ async function login(){
   try{
     const r = await api('/api/auth/login',{method:'POST',body:JSON.stringify({email:lEmail.value,password:lPass.value})});
     const d = await r.json();
+    // Enforce the chosen entry point
+    if(LOGIN_MODE==='admin' && d.role!=='admin'){
+      msg('authMsg','This is not an admin account. Use User Login.',false); return;
+    }
+    if(LOGIN_MODE==='user' && d.role==='admin'){
+      msg('authMsg','This is an admin account. Use Admin Login.',false); return;
+    }
     TOKEN=d.access_token; ROLE=d.role; NAME=d.full_name;
     localStorage.setItem('token',TOKEN); localStorage.setItem('role',ROLE); localStorage.setItem('name',NAME);
     enterApp();
@@ -210,9 +233,13 @@ function logout(){ localStorage.clear(); TOKEN=''; location.reload(); }
 function enterApp(){
   document.getElementById('auth').classList.add('hidden');
   document.getElementById('app').classList.remove('hidden');
-  document.getElementById('who').textContent = NAME + (ROLE==='admin'?' (admin)':'');
-  document.getElementById('adminNav').classList.toggle('hidden', ROLE!=='admin');
-  loadFacets(); nav('predict');
+  document.getElementById('who').textContent = NAME + (ROLE==='admin'?' (admin)':' (user)');
+  const isAdmin = ROLE==='admin';
+  document.getElementById('adminNav').classList.toggle('hidden', !isAdmin);
+  document.getElementById('predictNav').classList.toggle('hidden', isAdmin);
+  document.getElementById('historyNav').classList.toggle('hidden', isAdmin);
+  loadFacets();
+  nav(isAdmin ? 'admin' : 'predict');   // admins land on the Admin page, users on the Predict page
 }
 
 async function loadFacets(){
@@ -326,6 +353,7 @@ async function uploadCutoff(){
 
 // boot
 modeLabel();
+showTab('user');
 if(TOKEN){ enterApp(); }
 </script>
 </body>

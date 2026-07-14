@@ -15,8 +15,8 @@ a single command.
 |------|-----------------|
 | **Prediction engine** | Reads the real `.xlsx` cutoff sheet with Pandas. Search by **NEET Score**, **All India Rank (AIR)** or **State Merit List (SML)**. Filters by category, gender, degree and college type. |
 | **Classification** | Every college is labelled **Safe / Target / Dream** using an admin-configurable match window (safe margin + dream buffer). |
-| **Auth** | JWT authentication, `user` / `admin` roles, bcrypt-hashed passwords. |
-| **Admin-approval security** | New registrations are **pending** until an admin approves them; unapproved users cannot log in. |
+| **Auth** | JWT authentication, `user` / `admin` roles, bcrypt-hashed passwords. Separate **User Login** and **Admin Login** entry points. |
+| **Admin-approval security** | New registrations are **pending** until an admin approves them; unapproved users cannot log in. Admins land on the Admin page, approved users land on the Predict page. |
 | **PDF report** | Landscape ReportLab report with a summary block, colour-coded chances, watermark, and page footer. |
 | **Admin panel** | Approve/revoke/deactivate/delete users, view analytics, edit prediction settings, and **upload a new `.xlsx`** (validated, with automatic rollback on a bad file). |
 | **History** | Each user's past predictions are stored and viewable. |
