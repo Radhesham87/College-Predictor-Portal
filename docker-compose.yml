@@ -1,0 +1,27 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      SECRET_KEY: change-me
+      DATABASE_URL: sqlite:////code/portal.db
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: admin123
+    volumes:
+      - ./data:/code/data
+      - ./portal.db:/code/portal.db
+
+  # Uncomment to run with PostgreSQL instead of SQLite:
+  # db:
+  #   image: postgres:16-alpine
+  #   environment:
+  #     POSTGRES_USER: predictor
+  #     POSTGRES_PASSWORD: predictor
+  #     POSTGRES_DB: predictor
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - pgdata:/var/lib/postgresql/data
+# volumes:
+#   pgdata:
